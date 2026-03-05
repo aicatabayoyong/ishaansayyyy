@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pro Racing Game</title>
+<style>
+body{
+  margin:0;
+  overflow:hidden;
+  background:linear-gradient(#87CEEB,#2c3e50);
+  font-family:Arial;
+  text-align:center;
+  color:white;
+}
+canvas{
+  display:block;
+  margin:0 auto;
+  background:#444;
+}
+.controls{
+  position:fixed;
+  bottom:10px;
+  width:100%;
+}
+button{
+  padding:15px 25px;
+  font-size:18px;
+  margin:5px;
+  border:none;
+  border-radius:10px;
+}
+#left{background:#f39c12;}
+#right{background:#27ae60;}
+#boost{background:#e74c3c;}
+#levelSelect{
+  margin-top:10px;
+}
+</style>
+</head>
+<body>
+
+<h2>🏁 Pro Racing Game</h2>
+<h3 id="timer">Time: 120</h3>
+
+<select id="levelSelect">
+<option value="1">Easy</option>
+<option value="2">Medium</option>
+<option value="3">Hard</option>
+</select>
+
+<canvas id="gameCanvas"></canvas>
+
+<div class="controls">
+  <button id="left">⬅</button>
+  <button id="right">➡</button>
+  <button id="boost">🚀</button>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight - 180;
+
+let finishLine = 3000;
+let timeLeft = 120;
+let gameOver = false;
+let level = 1;
+
+let engineSound = new Audio("https://actions.google.com/sounds/v1/vehicles/car_engine_start.ogg");
+let crashSound = new Audio("https://actions.google.com/sounds/v1/impacts/crash.ogg");
+
+let player = {x: canvas.width/2 - 20, y: 0, speed: 4, width:40, height:60};
+let ai = [
+ {x:100,y:0,speed:3},
+ {x:200,y:0,speed:3.2},
+ {x:300,y:0,speed:2.8}
+];
+
+let obstacles = [];
+
+function spawnObstacle(){
+  let x = Math.random()*(canvas.width-40);
+  obstacles.push({x:x, y:finishLine});
+}
+
+setInterval(spawnObstacle,1500);
+
+function drawRoad(){
+  ctx.fillStyle="#555";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.strokeStyle="white";
+  ctx.setLineDash([20,20]);
+  ctx.beginPath();
+  ctx.moveTo(canvas.width/2,0);
+  ctx.lineTo(canvas.width/2,canvas.height);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawCar(x,y,color){
+  ctx.fillStyle=color;
+  ctx.fillRect(x, canvas.height - y - 60, 40, 60);
+}
+
+function drawObstacles(){
+  ctx.fillStyle="black";
+  obstacles.forEach(o=>{
+    ctx.fillRect(o.x, canvas.height - o.y - 40, 40, 40);
+  });
+}
+
+function update(){
+  if(gameOver) return;
+
+  player.y += player.speed;
+  ai.forEach(a=> a.y += a.speed + Math.random());
+
+  obstacles.forEach(o=>{
+    o.y -= player.speed;
+  });
+
+  // Collision
+  obstacles.forEach(o=>{
+    if(player.x < o.x + 40 &&
+       player.x + 40 > o.x &&
+       player.y < o.y + 40 &&
+       player.y + 60 > o.y){
+         crashSound.play();
+         endGame("💥 You Crashed!");
+    }
+  });
+
+  if(player.y >= finishLine) endGame("🎉 You Win!");
+  ai.forEach(a=>{
+    if(a.y >= finishLine) endGame("😢 You Lost!");
+  });
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawRoad();
+  drawCar(player.x,player.y,"blue");
+  ai.forEach(a=> drawCar(a.x,a.y,"red"));
+  drawObstacles();
+}
+
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+
+function endGame(msg){
+  gameOver=true;
+  alert(msg);
+  location.reload();
+}
+
+// Controls
+document.getElementById("left").addEventListener("touchstart",()=>{
+  if(player.x>0) player.x-=30;
+});
+document.getElementById("right").addEventListener("touchstart",()=>{
+  if(player.x<canvas.width-40) player.x+=30;
+});
+document.getElementById("boost").addEventListener("touchstart",()=>{
+  player.speed=8;
+  engineSound.play();
+  setTimeout(()=>player.speed=4,1000);
+});
+
+// Level System
+document.getElementById("levelSelect").addEventListener("change",(e)=>{
+  level = parseInt(e.target.value);
+  if(level===1){player.speed=4;}
+  if(level===2){player.speed=5; ai.forEach(a=>a.speed+=1);}
+  if(level===3){player.speed=6; ai.forEach(a=>a.speed+=2);}
+});
+
+// Timer
+setInterval(()=>{
+  if(gameOver) return;
+  timeLeft--;
+  document.getElementById("timer").innerText="Time: "+timeLeft;
+  if(timeLeft<=0) endGame("⏰ Time's Up!");
+},1000);
+</script>
+
+</body>
+</html>
